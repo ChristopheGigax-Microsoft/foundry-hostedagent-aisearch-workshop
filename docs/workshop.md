@@ -1,5 +1,5 @@
 ---
-published: false
+published: true
 type: workshop
 title: Build a Python hosted agent with LangChain and Foundry IQ
 short_title: LangChain hosted agent
@@ -16,14 +16,26 @@ audience: developers
 
 # Build a Python hosted agent with LangChain and Foundry IQ
 
-You will build an agent in Python, connect it to an existing knowledge base,
-and deploy it as a Microsoft Foundry hosted agent. Everyone works individually.
+Your organization has useful information in its documents. How can an AI agent
+find the right evidence and use it to answer a question?
 
-**Priority:** get a deployed agent to retrieve and answer. Tracing and both
-evaluation exercises are included as follow-up work if there is not enough time.
-Creating a rule and seeing its first result are different milestones.
+In this hands-on workshop, you will build that agent from the ground up in
+Python. Starting with a model call, you will give the agent a tool to retrieve
+information from an existing Foundry IQ knowledge base, then deploy your code
+to Microsoft Foundry as a hosted agent.
 
-Deployment, role propagation, and individual progress vary.
+## What you will learn
+
+- Turn a model call into a **LangChain agent** that can choose and use tools.
+- Connect an existing knowledge base through a **Foundry connection and toolbox**.
+- Add the Foundry integration needed to host your Python agent.
+- Deploy and test a response against the knowledge base and its sources.
+- Explore **traces**, create a custom evaluator, and configure continuous
+  evaluation as follow-up exercises.
+
+You will work with an existing Foundry project, model deployment and knowledge
+base. The focus is on building and running the agent, not provisioning those
+shared resources.
 
 ## What you will build
 
@@ -32,10 +44,25 @@ Deployment, role propagation, and individual progress vary.
 The knowledge base is a Foundry IQ object with one or more knowledge sources; an
 Azure AI Search index alone is **not** a knowledge base. The model decides when
 to call the tool. A toolbox is a managed endpoint exposing tools; it is not the
-agent itself. Some capabilities are preview and can change. Check the
+agent itself.
+
+By the end, you will have built a Python agent and deployed it to Foundry, ready
+to test its answers against your own knowledge base. You will also see how
+observability and evaluations can help you understand and assess its behavior.
+
+## Plan your session
+
+The workshop is designed for **one hour**. Prioritize a deployed agent that
+retrieves and answers; deployment and role propagation can take time. If needed,
+complete tracing and both evaluation exercises afterward. Configuring a
+continuous evaluation rule and observing its first result are separate steps.
+
+Some capabilities are preview and can change. Check the
 [Foundry IQ hosted-agent quickstart](https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/quickstart-foundry-iq-hosted-agent)
 and [LangChain toolbox integration](https://learn.microsoft.com/en-us/azure/foundry/how-to/develop/langchain-toolbox)
 for current availability.
+
+---
 
 ## Participant prerequisites
 
