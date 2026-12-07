@@ -2,7 +2,5 @@
 .venv/
 __pycache__/
 *.pyc
-toolbox.yaml
 step1_model.py
 step2_agent.py
-my_agent.py

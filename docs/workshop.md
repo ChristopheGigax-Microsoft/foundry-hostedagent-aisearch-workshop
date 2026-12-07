@@ -1,53 +1,52 @@
 ---
 published: true
 type: workshop
-title: Build a Python hosted agent with LangChain and Foundry IQ
+title: Build a Python hosted agent with LangChain and Azure AI Search
 short_title: LangChain hosted agent
-description: Build a LangChain agent, connect it to an existing Foundry IQ knowledge base, deploy it to Microsoft Foundry, and explore observability and evaluations.
+description: Build a LangChain agent, connect it to an existing Azure AI Search index, deploy it to Microsoft Foundry, and explore observability and evaluations.
 level: intermediate
 authors:
   - Christophe Gigax
 contacts:
   - "@ChristopheGigax-Microsoft"
 duration_minutes: 60
-tags: python, langchain, microsoft foundry, hosted agent, foundry iq, azure ai search, evaluation
+tags: python, langchain, microsoft foundry, hosted agent, azure ai search, evaluation
 audience: developers
 ---
 
-# Build a Python hosted agent with LangChain and Foundry IQ
+# Build a Python hosted agent with LangChain and Azure AI Search
 
 Your organization has useful information in its documents. How can an AI agent
 find the right evidence and use it to answer a question?
 
 In this hands-on workshop, you will build that agent from the ground up in
 Python. Starting with a model call, you will give the agent a tool to retrieve
-information from an existing Foundry IQ knowledge base, then deploy your code
+information from an existing Azure AI Search index, then deploy your code
 to Microsoft Foundry as a hosted agent.
 
 ## What you will learn
 
 - Turn a model call into a **LangChain agent** that can choose and use tools.
-- Connect an existing knowledge base through a **Foundry connection and toolbox**.
+- Give your agent a **Python tool** that queries an existing search index.
 - Add the Foundry integration needed to host your Python agent.
-- Deploy and test a response against the knowledge base and its sources.
+- Deploy and test a response against the index and its sources.
 - Explore **traces**, create a custom evaluator, and configure continuous
   evaluation as follow-up exercises.
 
-You will work with an existing Foundry project, model deployment and knowledge
-base. The focus is on building and running the agent, not provisioning those
+You will work with an existing Foundry project, model deployment and search
+index. The focus is on building and running the agent, not provisioning those
 shared resources.
 
 ## What you will build
 
-`Question → LangChain agent → Foundry toolbox → knowledge base → existing search index`
+`Question → LangChain agent → Python search tool → existing Azure AI Search index`
 
-The knowledge base is a Foundry IQ object with one or more knowledge sources; an
-Azure AI Search index alone is **not** a knowledge base. The model decides when
-to call the tool. A toolbox is a managed endpoint exposing tools; it is not the
-agent itself.
+The model decides when to call the tool. The tool performs a simple text search
+and returns matching excerpts and source identifiers. This is not Foundry IQ
+agentic retrieval; it does not require a knowledge base or an MCP server.
 
 By the end, you will have built a Python agent and deployed it to Foundry, ready
-to test its answers against your own knowledge base. You will also see how
+to test its answers against your own index. You will also see how
 observability and evaluations can help you understand and assess its behavior.
 
 ## Plan your session
@@ -58,8 +57,8 @@ complete tracing and both evaluation exercises afterward. Configuring a
 continuous evaluation rule and observing its first result are separate steps.
 
 Some capabilities are preview and can change. Check the
-[Foundry IQ hosted-agent quickstart](https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/quickstart-foundry-iq-hosted-agent)
-and [LangChain toolbox integration](https://learn.microsoft.com/en-us/azure/foundry/how-to/develop/langchain-toolbox)
+[hosted agents documentation](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agents)
+and [Azure AI Search documentation](https://learn.microsoft.com/en-us/azure/search/search-what-is-azure-search)
 for current availability.
 
 ---
@@ -74,22 +73,23 @@ for current availability.
   runtime below is Python 3.13.
 - A fresh repository or local folder, the project **resource ID** and **project
   endpoint**, and the existing chat deployment name.
-- An existing Azure AI Search service and working knowledge base with the
-  intended knowledge source and index. Its model access must already work.
-  You will locate its MCP URL in step 3.
-- Permission to use the model, create and invoke an agent, and create project
-  connections and toolboxes. See the [hosted agent permissions reference](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-permissions).
+- An existing Azure AI Search service and populated, accessible index with a
+  searchable and retrievable text field and a retrievable source identifier.
+  You will locate the service, index and fields in step 3.
+- Permission to use the model, create and invoke an agent. See the
+  [hosted agent permissions reference](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-permissions).
   An administrator must be able to grant the deployed agent identity **Search
-  Index Data Reader** on the approved Search scope.
+  Index Data Reader** on the approved Search scope. Your local identity also
+  needs read access to run the optional local search test.
 - An approved question with an expected answer and source, and an unrelated
-  question the knowledge base cannot answer. Do not add customer documents or
+  question the index cannot answer. Do not add customer documents or
   sensitive material to this exercise. Outputs are not legal advice.
 - For the follow-up exercises: a connected Application Insights resource,
   trace-read permissions, a judge model and evaluation permissions. The project
   identity needs **Foundry User** for evaluation rules. Check availability,
   costs, and permission to collect traces, which can contain sensitive content.
 - A unique short suffix you choose, such as `alex42`. Use it
-  in your environment, agent, connection, toolbox and evaluation names. Never
+  in your environment, agent and evaluation names. Never
   reuse another participant's name: an agent deployment can create a new version
   of an existing agent with that name.
 
@@ -104,11 +104,10 @@ Open your fresh folder in VS Code and create an `agent` folder inside it. Create
 ```text
 azure-ai-projects>=2.3.0,<3
 azure-identity>=1.19,<2
+azure-search-documents>=11.5,<12
 langchain>=1,<2
 langchain-openai>=1,<2
 langchain-azure-ai[hosting]>=1.4,<2
-langchain-mcp-adapters>=0.1,<1
-httpx>=0.27,<1
 python-dotenv>=1,<2
 ```
 
@@ -117,7 +116,10 @@ Create `agent/.env` with:
 ```text
 FOUNDRY_PROJECT_ENDPOINT=https://YOUR-RESOURCE.services.ai.azure.com/api/projects/YOUR-PROJECT
 AZURE_AI_MODEL_DEPLOYMENT_NAME=YOUR-EXISTING-CHAT-DEPLOYMENT
-TOOLBOX_NAME=YOUR-UNIQUE-TOOLBOX-NAME
+AZURE_SEARCH_ENDPOINT=https://YOUR-SEARCH-SERVICE.search.windows.net
+AZURE_SEARCH_INDEX_NAME=YOUR-EXISTING-INDEX
+AZURE_SEARCH_CONTENT_FIELD=YOUR-SEARCHABLE-CONTENT-FIELD
+AZURE_SEARCH_SOURCE_FIELD=YOUR-RETRIEVABLE-SOURCE-FIELD
 ```
 
 If using Git, create a `.gitignore` in the root and add `.venv/`, `.azure/`
@@ -133,9 +135,9 @@ python -m pip install -r agent\requirements.txt
 On macOS or Linux, activate with `source .venv/bin/activate` and install with
 `python -m pip install -r agent/requirements.txt`. Select the `.venv` interpreter in VS Code.
 Edit `agent/.env`: set `FOUNDRY_PROJECT_ENDPOINT` to the project endpoint,
-`AZURE_AI_MODEL_DEPLOYMENT_NAME` to the existing model deployment name, and
-`TOOLBOX_NAME` to a unique name such as `workshop-iq-alex42`. Do not put keys
-or credentials in this file.
+`AZURE_AI_MODEL_DEPLOYMENT_NAME` to the existing model deployment name. Leave
+the Search values as placeholders until step 3. Do not put keys or credentials
+in this file.
 
 ---
 
@@ -179,7 +181,7 @@ If authentication fails, check your signed-in account and project access.
 # 2. Add an agent and a simple tool
 
 Create `agent/step2_agent.py`. This intentionally uses a local demonstration
-tool before connecting Foundry IQ:
+tool before connecting Azure AI Search:
 
 ```python
 from langchain.agents import create_agent
@@ -214,7 +216,7 @@ the toy tool as a Foundry-managed tool.
 
 ---
 
-# 3. Create your connection and toolbox
+# 3. Configure the existing search index
 
 ## Initialize against the existing project
 
@@ -250,7 +252,10 @@ values in the agent service's `env:` block in `azure.yaml`:
 env:
   PYTHONNOUSERSITE: "1"
   AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
-  TOOLBOX_NAME: ${TOOLBOX_NAME}
+  AZURE_SEARCH_ENDPOINT: ${AZURE_SEARCH_ENDPOINT}
+  AZURE_SEARCH_INDEX_NAME: ${AZURE_SEARCH_INDEX_NAME}
+  AZURE_SEARCH_CONTENT_FIELD: ${AZURE_SEARCH_CONTENT_FIELD}
+  AZURE_SEARCH_SOURCE_FIELD: ${AZURE_SEARCH_SOURCE_FIELD}
 ```
 
 Keep any other required generated settings. Ensure the `responses` protocol is
@@ -259,69 +264,36 @@ participant's azd environment:
 
 ```powershell
 azd env set AZURE_AI_MODEL_DEPLOYMENT_NAME "<EXISTING_MODEL_DEPLOYMENT>"
-azd env set TOOLBOX_NAME "workshop-iq-<SUFFIX>"
 ```
 
-## Create the knowledge base connection
+## Find your index and fields
 
-Find your Search service endpoint on its **Overview** page in the Azure portal.
-On the same service, open **Agentic retrieval → Knowledge bases** to find the
-name of your existing knowledge base. The MCP URL is not the index URL; it has
-the following form:
+1. In the Azure portal, open your existing Azure AI Search service. Copy its
+   **URL** from the **Overview** page, for example
+   `https://my-search.search.windows.net`.
+2. Select **Search management → Indexes** and open the existing index. Note its
+   name and inspect the **Fields** or JSON definition.
+3. Choose a populated `Edm.String` field marked **searchable** and
+   **retrievable** for the document text, and a populated **retrievable** field
+   for a source title, URL or document identifier. If the schema or data is
+   unclear, consult the index owner. Do not modify the shared index.
+4. Optionally use **Search explorer** with a known question to inspect results
+   and confirm the chosen fields. Portal access may require additional
+   permissions beyond those required to query an index.
 
-```text
-https://<search-service>.search.windows.net/knowledgebases/<knowledge-base-name>/mcp?api-version=<api-version>
-```
-
-Use the API version supported for your knowledge base's MCP endpoint and
-configuration. See the [knowledge base MCP documentation](https://learn.microsoft.com/en-us/azure/search/agentic-retrieval-how-to-retrieve)
-for the current endpoint format and API versions. If the portal provides an MCP
-URL for your knowledge base, you can copy it instead; portal views may change.
-
-The following follows the official Foundry IQ hosted-agent example. Use the
-complete MCP URL, including its API version, and a unique connection name:
+Replace the four Search placeholders in `agent/.env` with these values. Then
+save the same values to your azd environment for deployment:
 
 ```powershell
-azd ai connection create "workshop-kb-<SUFFIX>" --kind remote-tool `
-  --target "<KNOWLEDGE_BASE_MCP_ENDPOINT>" `
-  --auth-type agentic-identity --audience https://search.azure.com `
-  --metadata "ApiType=Azure"
+azd env set AZURE_SEARCH_ENDPOINT "<SEARCH_SERVICE_URL>"
+azd env set AZURE_SEARCH_INDEX_NAME "<INDEX_NAME>"
+azd env set AZURE_SEARCH_CONTENT_FIELD "<CONTENT_FIELD>"
+azd env set AZURE_SEARCH_SOURCE_FIELD "<SOURCE_FIELD>"
 ```
 
-In Bash, use backslash continuations. This is a connection to an **existing**
-knowledge base; it does not create an index, a knowledge source, or a knowledge
-base. Agentic identity uses the deployed agent's identity, not a Search key.
-
-## Create the toolbox
-
-Create `agent/toolbox.yaml` in VS Code with the following content. This is a
-toolbox definition you write yourself, not a file generated by a command.
-Replace both placeholders with the exact MCP URL and your unique
-connection name. Keep `require_approval: never` only for this read-only
-retrieval exercise.
-
-```yaml
-description: Foundry IQ knowledge base for this workshop participant
-tools:
-  - type: mcp
-    name: knowledge_base
-    server_label: knowledge_base
-    server_url: "REPLACE_WITH_KNOWLEDGE_BASE_MCP_ENDPOINT"
-    project_connection_id: REPLACE_WITH_YOUR_CONNECTION_NAME
-    require_approval: never
-```
-
-Save and inspect the file, then run:
-
-```powershell
-azd ai toolbox create "workshop-iq-<SUFFIX>" --from-file ./agent/toolbox.yaml
-azd ai toolbox show "workshop-iq-<SUFFIX>"
-```
-
-Confirm that the connection and the toolbox exist in the intended project.
-The tool name exposed through MCP may include the server label. A toolbox can
-have multiple versions; inspect the default/version and configured tool in the
-Foundry portal or CLI. Creating the toolbox does not itself execute a query.
+This exercise queries the existing index using Microsoft Entra ID; it does not
+create or change the index. See [index management](https://learn.microsoft.com/en-us/azure/search/search-how-to-manage-index)
+and [role-based Search access](https://learn.microsoft.com/en-us/azure/search/search-security-rbac-client-code).
 
 ---
 
@@ -336,15 +308,16 @@ reference solution if you get stuck.
 Start with the imports and model setup from step 1, now inside a function:
 
 ```python
-import asyncio
+import json
 import os
 
 from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from azure.search.documents import SearchClient
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain_core.tools import tool
 from langchain_azure_ai.agents.hosting import ResponsesHostServer
-from langchain_azure_ai.tools import AzureAIProjectToolbox
 from langchain_openai import ChatOpenAI
 
 load_dotenv()
@@ -369,19 +342,17 @@ def build_model():
 This is the Foundry-specific focus:
 
 - `AIProjectClient` supplies the project's model client endpoint.
-- `AzureAIProjectToolbox` converts toolbox MCP tools to LangChain tools.
 - `ResponsesHostServer` exposes the graph using the Foundry Responses protocol.
 - `DefaultAzureCredential` uses your signed-in identity locally and the
-  configured hosted identity when deployed. The toolbox's agentic connection
-  still requires the separate Search role on the deployed agent.
+  hosted agent identity when deployed. Each identity needs Search read access.
 
-## Load the tools and host the agent
+## Add the search tool and host the agent
 
 Add the following after `build_model()`:
 
 ```python
 SYSTEM_PROMPT = (
-    "You answer questions using the knowledge base tool. "
+    "You answer questions using the search_index tool. "
     "For questions about the documents, call the tool before answering. "
     "Use only information returned by the tool; if it is insufficient or "
     "the tool fails, say so. Cite source titles or links when the tool "
@@ -389,25 +360,55 @@ SYSTEM_PROMPT = (
 )
 
 
-async def build_agent():
-    toolbox = AzureAIProjectToolbox(toolbox_name=os.environ["TOOLBOX_NAME"])
-    tools = await toolbox.aget_tools()
-    if not tools:
-        raise RuntimeError("The toolbox returned no tools. Check its configuration.")
-    print("Loaded toolbox tools:", ", ".join(t.name for t in tools), flush=True)
-    return create_agent(build_model(), tools=tools, system_prompt=SYSTEM_PROMPT)
+@tool
+def search_index(query: str) -> str:
+    """Search the existing index for evidence relevant to a question."""
+    content_field = os.environ["AZURE_SEARCH_CONTENT_FIELD"]
+    source_field = os.environ["AZURE_SEARCH_SOURCE_FIELD"]
+    with SearchClient(
+        endpoint=os.environ["AZURE_SEARCH_ENDPOINT"],
+        index_name=os.environ["AZURE_SEARCH_INDEX_NAME"],
+        credential=DefaultAzureCredential(),
+    ) as client:
+        results = client.search(
+            search_text=query,
+            search_fields=[content_field],
+            select=list(dict.fromkeys([content_field, source_field])),
+            top=3,
+        )
+        documents = []
+        for result in results:
+            content = result.get(content_field)
+            source = result.get(source_field)
+            if not isinstance(content, str) or source is None:
+                raise ValueError("Search result is missing a retrievable content or source field.")
+            documents.append({"source": str(source), "content": content[:2000]})
+    return json.dumps(documents, ensure_ascii=False)
+
+
+def build_agent():
+    return create_agent(build_model(), tools=[search_index], system_prompt=SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":
-    graph = asyncio.run(build_agent())
+    graph = build_agent()
     ResponsesHostServer(graph).run(port=int(os.environ.get("PORT", "8088")))
 ```
 
-The reference solution uses the same logic with a `main()` function. The
-`langchain-azure-ai` toolbox integration is preview; verify compatible package
-versions and permissions before deployment. Loading the tool is not proof
-that a retrieval succeeds. A local model call can work while an agentic
-connection requires a deployed agent identity for retrieval.
+The tool returns at most three matches and limits each excerpt to 2,000
+characters. An empty list means no documents matched; errors are not hidden.
+Keyword search may return irrelevant or no results, and it does not provide
+Foundry IQ query planning or vector retrieval.
+
+Optionally test just the search tool locally, replacing the question with an
+approved one. Your signed-in identity needs Search read access:
+
+```powershell
+python -c "from agent.main import search_index; print(search_index.invoke({'query': 'YOUR IN-SCOPE QUESTION'}))"
+```
+
+Check that the result contains useful excerpts and source identifiers. A local
+test does not establish that the deployed agent identity can access Search.
 
 ---
 
@@ -426,9 +427,8 @@ azd deploy
 ```
 
 In Foundry, open **Build → Agents → your agent** and inspect the deployed
-version, status and identity. Separately inspect your toolbox and its configured
-MCP connection. Tools defined in application code are not necessarily listed
-as portal-native tools on the agent.
+version, status and identity. The Python tool runs inside the hosted agent; it
+is not necessarily listed as a portal-native tool.
 
 Ask the administrator to assign your agent identity **Search Index Data
 Reader** at the approved Search scope. Wait for the assignment to propagate.
@@ -440,7 +440,7 @@ azd ai agent invoke "<YOUR IN-SCOPE QUESTION>"
 
 Check all of these:
 
-1. The request completed and used the knowledge base retrieval tool.
+1. The request completed and used the `search_index` tool.
 2. The answer agrees with the expected source. Where the tool returns source
    identifiers, titles or links, check the answer's citations against them.
 3. Ask the unrelated question. The agent should acknowledge insufficient
@@ -448,8 +448,8 @@ Check all of these:
 
 LLMs are nondeterministic; these are acceptance checks, not guarantees. If
 the tool fails or results are not visible, inspect the agent logs and traces.
-Check the toolbox name and connection, the knowledge base MCP URL, model
-deployment, agent identity, role scope and propagation. A `403` can be an
+Check the Search endpoint, index and field names, model deployment, agent
+identity, role scope and propagation. A `403` can be an
 authorization issue; do not repeatedly add roles without diagnosis.
 
 ---
@@ -479,7 +479,7 @@ In VS Code, save a small file named `evaluation.jsonl` with customer-approved
 questions, replacing these placeholders:
 
 ```jsonl
-{"query":"<in-scope question whose answer is in the knowledge base>"}
+{"query":"<in-scope question whose answer is in the index>"}
 {"query":"<out-of-scope question>"}
 ```
 
@@ -533,6 +533,6 @@ can incur charges; pause or delete only your own rule when instructed.
 ## Clean up
 
 Follow the customer's retention policy. With the appropriate approval, delete
-only the agent, connection, toolbox and evaluation artifacts bearing **your**
-suffix. Do not delete the shared project, model, search service, knowledge
-base or index. Never run a blanket teardown against the shared environment.
+only the agent and evaluation artifacts bearing **your** suffix. Do not delete
+the shared project, model, search service or index. Never run a blanket teardown
+against the shared environment.

@@ -1,8 +1,0 @@
-description: Foundry IQ knowledge base for this workshop participant
-tools:
-  - type: mcp
-    name: knowledge_base
-    server_label: knowledge_base
-    server_url: REPLACE_WITH_KNOWLEDGE_BASE_MCP_ENDPOINT
-    project_connection_id: REPLACE_WITH_YOUR_CONNECTION_NAME
-    require_approval: never

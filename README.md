@@ -1,8 +1,8 @@
-# Build a Foundry hosted agent with LangChain and Foundry IQ
+# Build a Foundry hosted agent with LangChain and Azure AI Search
 
 This repository contains an English, hands-on [MOAW workshop](docs/workshop.md).
-Participants build a Python agent, connect it to an existing Foundry IQ knowledge
-base through a toolbox, and deploy it to an existing Microsoft Foundry project.
+Participants build a Python agent, connect it to an existing Azure AI Search
+index, and deploy it to an existing Microsoft Foundry project.
 Tracing and evaluations are follow-up exercises.
 
 Start with the **participant prerequisites** in the workshop.

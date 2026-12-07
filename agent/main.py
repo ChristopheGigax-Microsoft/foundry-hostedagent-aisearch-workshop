@@ -1,20 +1,21 @@
-"""LangChain agent hosted on Foundry, with tools loaded from a Foundry toolbox."""
+"""LangChain agent hosted on Foundry, querying an existing Azure AI Search index."""
 
-import asyncio
+import json
 import os
 
 from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from azure.search.documents import SearchClient
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain_core.tools import tool
 from langchain_azure_ai.agents.hosting import ResponsesHostServer
-from langchain_azure_ai.tools import AzureAIProjectToolbox
 from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
 SYSTEM_PROMPT = (
-    "You answer questions using the knowledge base tool. "
+    "You answer questions using the search_index tool. "
     "For questions about the documents, call the tool before answering. "
     "Use only information returned by the tool; if it is insufficient or "
     "the tool fails, say so. Cite source titles or links when the tool "
@@ -41,17 +42,38 @@ def build_model():
     )
 
 
-async def build_agent():
-    toolbox = AzureAIProjectToolbox(toolbox_name=os.environ["TOOLBOX_NAME"])
-    tools = await toolbox.aget_tools()
-    if not tools:
-        raise RuntimeError("The toolbox returned no tools. Check its configuration.")
-    print("Loaded toolbox tools:", ", ".join(tool.name for tool in tools), flush=True)
-    return create_agent(build_model(), tools=tools, system_prompt=SYSTEM_PROMPT)
+@tool
+def search_index(query: str) -> str:
+    """Search the existing index for evidence relevant to a question."""
+    content_field = os.environ["AZURE_SEARCH_CONTENT_FIELD"]
+    source_field = os.environ["AZURE_SEARCH_SOURCE_FIELD"]
+    with SearchClient(
+        endpoint=os.environ["AZURE_SEARCH_ENDPOINT"],
+        index_name=os.environ["AZURE_SEARCH_INDEX_NAME"],
+        credential=DefaultAzureCredential(),
+    ) as client:
+        results = client.search(
+            search_text=query,
+            search_fields=[content_field],
+            select=list(dict.fromkeys([content_field, source_field])),
+            top=3,
+        )
+        documents = []
+        for result in results:
+            content = result.get(content_field)
+            source = result.get(source_field)
+            if not isinstance(content, str) or source is None:
+                raise ValueError("Search result is missing a retrievable content or source field.")
+            documents.append({"source": str(source), "content": content[:2000]})
+    return json.dumps(documents, ensure_ascii=False)
+
+
+def build_agent():
+    return create_agent(build_model(), tools=[search_index], system_prompt=SYSTEM_PROMPT)
 
 
 def main():
-    graph = asyncio.run(build_agent())
+    graph = build_agent()
     ResponsesHostServer(graph).run(port=int(os.environ.get("PORT", "8088")))
 
 

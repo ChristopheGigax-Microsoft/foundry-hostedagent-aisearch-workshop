@@ -4,7 +4,5 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
-agent/toolbox.yaml
 agent/step1_model.py
 agent/step2_agent.py
-agent/my_agent.py

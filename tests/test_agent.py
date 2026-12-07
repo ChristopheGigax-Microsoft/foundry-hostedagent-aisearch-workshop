@@ -1,7 +1,7 @@
-import asyncio
+import json
 import os
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from agent import main
 
@@ -37,33 +37,76 @@ class AgentTests(unittest.TestCase):
             store=False,
         )
 
-    def test_build_agent_connects_toolbox_and_passes_tools(self):
-        tool = MagicMock(name="retrieval_tool")
-        tool.name = "knowledge_base___knowledge_base_retrieve"
-        toolbox = MagicMock()
-        toolbox.aget_tools = AsyncMock(return_value=[tool])
+    def test_build_agent_registers_search_tool(self):
         model = object()
         graph = object()
         with (
-            patch.dict(os.environ, {"TOOLBOX_NAME": "workshop-alex"}),
-            patch.object(main, "AzureAIProjectToolbox", return_value=toolbox) as factory,
             patch.object(main, "build_model", return_value=model),
             patch.object(main, "create_agent", return_value=graph) as create,
         ):
-            result = asyncio.run(main.build_agent())
+            result = main.build_agent()
         self.assertIs(result, graph)
-        factory.assert_called_once_with(toolbox_name="workshop-alex")
-        create.assert_called_once_with(model, tools=[tool], system_prompt=main.SYSTEM_PROMPT)
+        create.assert_called_once_with(model, tools=[main.search_index], system_prompt=main.SYSTEM_PROMPT)
 
-    def test_empty_toolbox_fails_instead_of_starting_ungrounded(self):
-        toolbox = MagicMock()
-        toolbox.aget_tools = AsyncMock(return_value=[])
+    def test_search_queries_configured_fields_and_returns_evidence(self):
+        credential = object()
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.search.return_value = [{"body": "x" * 2100, "title": "Policy"}]
         with (
-            patch.dict(os.environ, {"TOOLBOX_NAME": "empty"}),
-            patch.object(main, "AzureAIProjectToolbox", return_value=toolbox),
+            patch.dict(os.environ, {
+                "AZURE_SEARCH_ENDPOINT": "https://search.example.test",
+                "AZURE_SEARCH_INDEX_NAME": "docs",
+                "AZURE_SEARCH_CONTENT_FIELD": "body",
+                "AZURE_SEARCH_SOURCE_FIELD": "title",
+            }),
+            patch.object(main, "DefaultAzureCredential", return_value=credential),
+            patch.object(main, "SearchClient", return_value=client) as factory,
         ):
-            with self.assertRaisesRegex(RuntimeError, "returned no tools"):
-                asyncio.run(main.build_agent())
+            result = json.loads(main.search_index.invoke({"query": "policy"}))
+        factory.assert_called_once_with(
+            endpoint="https://search.example.test", index_name="docs", credential=credential
+        )
+        client.search.assert_called_once_with(
+            search_text="policy", search_fields=["body"], select=["body", "title"], top=3
+        )
+        self.assertEqual(result, [{"source": "Policy", "content": "x" * 2000}])
+
+    def test_empty_and_invalid_results(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        with (
+            patch.dict(os.environ, {
+                "AZURE_SEARCH_ENDPOINT": "https://search.example.test",
+                "AZURE_SEARCH_INDEX_NAME": "docs",
+                "AZURE_SEARCH_CONTENT_FIELD": "body",
+                "AZURE_SEARCH_SOURCE_FIELD": "title",
+            }),
+            patch.object(main, "DefaultAzureCredential"),
+            patch.object(main, "SearchClient", return_value=client),
+        ):
+            client.search.return_value = []
+            self.assertEqual(json.loads(main.search_index.invoke({"query": "missing"})), [])
+            client.search.return_value = [{"body": "text"}]
+            with self.assertRaisesRegex(ValueError, "missing a retrievable"):
+                main.search_index.invoke({"query": "invalid"})
+
+    def test_search_errors_are_not_hidden(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.search.side_effect = RuntimeError("Search unavailable")
+        with (
+            patch.dict(os.environ, {
+                "AZURE_SEARCH_ENDPOINT": "https://search.example.test",
+                "AZURE_SEARCH_INDEX_NAME": "docs",
+                "AZURE_SEARCH_CONTENT_FIELD": "body",
+                "AZURE_SEARCH_SOURCE_FIELD": "title",
+            }),
+            patch.object(main, "DefaultAzureCredential"),
+            patch.object(main, "SearchClient", return_value=client),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Search unavailable"):
+                main.search_index.invoke({"query": "policy"})
 
 
 if __name__ == "__main__":
