@@ -80,7 +80,11 @@ for current availability.
   [hosted agent permissions reference](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-permissions).
   An administrator must be able to grant the deployed agent identity **Search
   Index Data Reader** on the approved Search scope. Your local identity also
-  needs read access to run the optional local search test.
+  needs read access to run the optional local search test. The Search service
+  must allow Microsoft Entra authentication (API access control set to
+  *Role-based access control* or *Both*), and role assignments can take a few
+  minutes to propagate: a `Forbidden` search error right after granting access
+  usually resolves on its own.
 - An approved question with an expected answer and source, and an unrelated
   question the index cannot answer. Do not add customer documents or
   sensitive material to this exercise. Outputs are not legal advice.
