@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python hosted agent with LangChain and Azure AI Search</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--c1:#00e5ff;--c2:#b388ff;--c3:#ff4081;--c4:#ffd740;--c5:#69f0ae}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:#eef;background:#070716;overflow-x:hidden;
+background-image:radial-gradient(circle at 15% 8%,#2a0f6b66,transparent 40%),radial-gradient(circle at 90% 35%,#00b8d444,transparent 40%),radial-gradient(circle at 50% 100%,#ff408133,transparent 45%)}
+.wrap{max-width:1120px;margin:auto;padding:12px 24px 12px}
+.hero{text-align:center;padding:4px 0 0}
+.badge{display:inline-block;padding:4px 14px;border-radius:99px;border:1px solid var(--c1);color:var(--c1);font-size:11px;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 18px #00e5ff66}
+h1{font-size:clamp(24px,3.4vw,38px);line-height:1.1;margin:8px 0 4px;font-weight:900;background:linear-gradient(90deg,#8661c5,#e3008c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:14px;color:#b9bce8;max-width:760px;margin:auto}
+h2{font-size:17px;margin:12px 0 8px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--c2),transparent)}
+.card{padding:10px;border-radius:16px;background:#ffffff0a;border:1px solid #ffffff1f}
+.card svg{display:block;margin:auto;max-height:46vh}
+svg text{font-family:'Segoe UI',system-ui,sans-serif}
+.flowline{stroke-dasharray:6 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.comp{padding:8px 10px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1f;border-top:3px solid var(--k);transition:.3s}
+.comp:hover{box-shadow:0 0 20px var(--k)}
+.comp h3{font-size:13px;color:var(--k);margin-bottom:2px}
+.comp p{font-size:11.5px;color:#b9bce8;line-height:1.3}
+code{background:#ffffff14;padding:0 4px;border-radius:5px;font-size:11px;color:#fff}
+.code{font-family:Consolas,monospace;font-size:12px;line-height:1.5;color:#cde;white-space:pre;overflow-x:auto}
+.k{color:var(--c3)}.f{color:var(--c1)}.s{color:var(--c4)}.cm{color:#7a7fb0}
+html{scroll-snap-type:y mandatory;scroll-behavior:smooth}
+.panel{height:100vh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:18px 0}
+.card svg{max-height:80vh;width:100%}
+#p1{max-width:none}
+.wrap{max-width:1500px}
+.grid{gap:14px}
+.comp{padding:16px}.comp h3{font-size:16px;margin-bottom:6px}.comp p{font-size:14px;line-height:1.45}
+code{font-size:13px}
+.code{font-size:14px}
+h2{font-size:22px;margin:16px 0 12px}
+.vanity{text-align:center;margin-top:22px;font-size:20px;font-weight:700}
+.vanity a{color:#fff;text-decoration:none;padding:10px 26px;border-radius:99px;background:linear-gradient(90deg,#8661c5,#e3008c);box-shadow:0 0 24px #e3008c66}
+.nav{position:fixed;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:9}
+.nav a{width:12px;height:12px;border-radius:50%;background:#ffffff44;border:1px solid #fff8;transition:.3s}
+.nav a.on{background:#e3008c;box-shadow:0 0 10px #e3008c;transform:scale(1.3)}
+footer{text-align:center;margin-top:46px;color:#8a8db8;font-size:13px}
+</style></head><body><nav class="nav"><a href="#p1" class="on"></a><a href="#p2"></a></nav><div class="wrap"><div class="panel" id="p1">
+
+<section class="hero">
+<span class="badge">Hands-on workshop · Microsoft Foundry</span>
+<h1>A Python hosted agent with LangChain &amp; Azure AI Search</h1>
+<p class="sub">Build it in VS Code, host it on Foundry, ground it in your own search index, then observe and evaluate it.</p>
+</section>
+
+<h2>🏗 The final solution</h2>
+<div class="card">
+<svg viewBox="0 0 1060 470" width="100%" role="img" aria-label="Solution architecture">
+<defs>
+<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#2979ff"/></linearGradient>
+<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b388ff"/><stop offset="1" stop-color="#ff4081"/></linearGradient>
+<linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#69f0ae"/><stop offset="1" stop-color="#00e5ff"/></linearGradient>
+<linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd740"/><stop offset="1" stop-color="#ff9100"/></linearGradient>
+<marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#00e5ff"/></marker>
+<filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<!-- Foundry project boundary -->
+<rect x="215" y="20" width="640" height="430" rx="22" fill="#b388ff0d" stroke="#b388ff" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="235" y="48" fill="#b388ff" font-size="15" font-weight="700">MICROSOFT FOUNDRY PROJECT</text>
+
+<!-- Developer -->
+<rect x="15" y="60" width="160" height="90" rx="16" fill="url(#g4)"/>
+<text x="95" y="98" text-anchor="middle" font-size="16" font-weight="800" fill="#10101f">Developer</text>
+<text x="95" y="120" text-anchor="middle" font-size="12" fill="#10101f">VS Code · Python</text>
+<text x="95" y="136" text-anchor="middle" font-size="12" fill="#10101f">azd</text>
+
+<!-- Users -->
+<rect x="15" y="260" width="160" height="90" rx="16" fill="url(#g1)"/>
+<text x="95" y="298" text-anchor="middle" font-size="16" font-weight="800" fill="#10101f">Users / Playground</text>
+<text x="95" y="322" text-anchor="middle" font-size="12" fill="#10101f">Responses protocol</text>
+
+<!-- Hosted agent -->
+<rect x="250" y="70" width="330" height="190" rx="18" fill="#0d0d2b" stroke="url(#g2)" stroke-width="3" filter="url(#glow)"/>
+<text x="415" y="98" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Hosted agent (Python 3.13)</text>
+<rect x="270" y="112" width="290" height="38" rx="10" fill="url(#g2)"/>
+<text x="415" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">ResponsesHostServer · Foundry SDK</text>
+<rect x="270" y="158" width="290" height="38" rx="10" fill="url(#g1)"/>
+<text x="415" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#10101f">LangChain agent</text>
+<rect x="270" y="204" width="290" height="38" rx="10" fill="url(#g3)"/>
+<text x="415" y="228" text-anchor="middle" font-size="13" font-weight="700" fill="#10101f">search_index tool (SearchClient)</text>
+
+<!-- Model -->
+<rect x="640" y="70" width="190" height="90" rx="16" fill="url(#g2)"/>
+<text x="735" y="108" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Model deployment</text>
+<text x="735" y="130" text-anchor="middle" font-size="12" fill="#fff">LLM for the agent</text>
+
+<!-- Observability -->
+<rect x="250" y="330" width="250" height="100" rx="16" fill="url(#g4)"/>
+<text x="375" y="364" text-anchor="middle" font-size="16" font-weight="800" fill="#10101f">Traces &amp; monitoring</text>
+<text x="375" y="388" text-anchor="middle" font-size="12" fill="#10101f">tool calls · latency · tokens</text>
+
+<!-- Evaluation -->
+<rect x="560" y="330" width="270" height="100" rx="16" fill="url(#g3)"/>
+<text x="695" y="364" text-anchor="middle" font-size="16" font-weight="800" fill="#10101f">Evaluations</text>
+<text x="695" y="388" text-anchor="middle" font-size="12" fill="#10101f">custom evaluator · continuous eval</text>
+
+<!-- Search -->
+<rect x="885" y="200" width="160" height="110" rx="16" fill="url(#g1)"/>
+<text x="965" y="242" text-anchor="middle" font-size="16" font-weight="800" fill="#10101f">Azure AI Search</text>
+<text x="965" y="264" text-anchor="middle" font-size="12" fill="#10101f">existing index</text>
+<text x="965" y="282" text-anchor="middle" font-size="12" fill="#10101f">keyword search</text>
+
+<!-- Arrows -->
+<path class="flowline" d="M175 105 L250 105" stroke="#ffd740" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<text x="212" y="96" text-anchor="middle" font-size="11" fill="#ffd740">azd deploy</text>
+<path class="flowline" d="M175 305 L215 305 L215 215 L250 215" stroke="#00e5ff" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<path class="flowline" d="M580 115 L640 115" stroke="#00e5ff" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<path class="flowline" d="M560 223 L885 255" stroke="#00e5ff" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<text x="740" y="226" text-anchor="middle" font-size="11" fill="#00e5ff">DefaultAzureCredential</text>
+<path class="flowline" d="M415 260 L415 330" stroke="#ffd740" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<path class="flowline" d="M500 380 L560 380" stroke="#69f0ae" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<text x="1045" y="338" text-anchor="end" font-size="11" fill="#69f0ae">Role: Search Index Data Reader</text>
+<text x="1045" y="354" text-anchor="end" font-size="11" fill="#69f0ae">on the agent identity</text>
+</svg>
+</div>
+
+</div>
+<div class="panel" id="p2">
+<h2>🧩 Technical components</h2>
+<div class="grid">
+<div class="comp" style="--k:#00e5ff"><h3>LangChain agent</h3><p>Simple agent with a chat model and tools, written step by step in plain Python.</p></div>
+<div class="comp" style="--k:#69f0ae"><h3>Search tool</h3><p><code>search_index</code> queries your existing index with <code>azure.search.documents.SearchClient</code> and returns up to 3 matches.</p></div>
+<div class="comp" style="--k:#b388ff"><h3>Foundry SDK hosting</h3><p><code>ResponsesHostServer</code> exposes the agent over the Responses protocol so Foundry can host it.</p></div>
+<div class="comp" style="--k:#ffd740"><h3>Deployment</h3><p>Azure Developer CLI: <code>azd ai agent init</code> then <code>azd deploy</code> into the existing Foundry project.</p></div>
+<div class="comp" style="--k:#ff4081"><h3>Identity &amp; access</h3><p><code>DefaultAzureCredential</code> locally and in Foundry; the agent identity needs <b>Search Index Data Reader</b>.</p></div>
+<div class="comp" style="--k:#00e5ff"><h3>Observability</h3><p>Traces of each run: model calls, tool calls, inputs and outputs.</p></div>
+<div class="comp" style="--k:#69f0ae"><h3>Evaluation</h3><p>Your own custom evaluator, then continuous evaluation on live agent traffic.</p></div>
+<div class="comp" style="--k:#ffd740"><h3>Existing Azure AI Search index</h3><p>Brought by you: searchable content field plus a retrievable source field.</p></div>
+</div>
+
+<h2>🔄 One request, end to end</h2>
+<div class="card"><div class="code"><span class="cm"># what happens when a user asks a question</span>
+<span class="f">User</span>  ➜  <span class="f">Responses API</span>  ➜  <span class="f">Hosted agent</span>  ➜  <span class="f">LangChain</span> decides to call a tool
+                                         ➜  <span class="f">search_index</span>  ➜  <span class="s">Azure AI Search</span>  (top 3 matches)
+                                         ➜  <span class="f">Model</span> writes a grounded answer
+<span class="f">Answer</span> ◀── returned to the user   ·   <span class="s">trace</span> recorded   ·   <span class="s">evaluators</span> score it</div></div>
+<p class="vanity"><a href="https://aka.ms/foundry-hostedagent-aisearch-workshop">aka.ms/foundry-hostedagent-aisearch-workshop</a></p>
+</div></div>
+<script>
+const links=[...document.querySelectorAll('.nav a')],ps=[...document.querySelectorAll('.panel')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach((l,i)=>l.classList.toggle('on',ps[i]===e.target))}),{threshold:.6});
+ps.forEach(p=>io.observe(p));
+addEventListener('keydown',e=>{const c=ps.findIndex(p=>Math.abs(p.getBoundingClientRect().top)<10);
+if(['ArrowDown','PageDown',' '].includes(e.key)&&ps[c+1]){e.preventDefault();ps[c+1].scrollIntoView()}
+if(['ArrowUp','PageUp'].includes(e.key)&&ps[c-1]){e.preventDefault();ps[c-1].scrollIntoView()}});
+</script></body></html>
