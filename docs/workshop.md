@@ -434,9 +434,19 @@ In Foundry, open **Build → Agents → your agent** and inspect the deployed
 version, status and identity. The Python tool runs inside the hosted agent; it
 is not necessarily listed as a portal-native tool.
 
-Ask the administrator to assign your agent identity **Search Index Data
-Reader** at the approved Search scope. Wait for the assignment to propagate.
-Then invoke the deployed agent in the playground or from the terminal:
+Foundry creates an agent blueprint and an instance identity, visible in the
+Microsoft Entra admin center under **Entra ID → Agents**. The blueprint defines
+and governs the agent identity; the instance identity represents the agent
+when it accesses resources. For this direct Search call, use the **instance
+identity**, not the blueprint. You can also find its principal ID with
+`azd ai agent show`. Older agents may use a shared project identity instead.
+
+Ask an administrator to open the Search service in the Azure portal, select
+**Access control (IAM) → Add → Add role assignment**, and assign **Search Index
+Data Reader** to the agent's instance identity. Use the approved Search scope;
+an index-level assignment is also possible. Confirm that Search allows Entra
+authentication, and wait for the role assignment to propagate. Then invoke
+the deployed agent in the playground or from the terminal:
 
 ```powershell
 azd ai agent invoke "<YOUR IN-SCOPE QUESTION>"
