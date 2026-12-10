@@ -1,5 +1,5 @@
 azure-ai-projects>=2.3.0,<3
-azure-identity>=1.19,<2
+azure-identity>=1.24,<2
 azure-search-documents>=11.5,<12
 langchain>=1,<2
 langchain-openai>=1,<2

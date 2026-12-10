@@ -107,7 +107,7 @@ Open your fresh folder in VS Code and create an `agent` folder inside it. Create
 
 ```text
 azure-ai-projects>=2.3.0,<3
-azure-identity>=1.19,<2
+azure-identity>=1.24,<2
 azure-search-documents>=11.5,<12
 langchain>=1,<2
 langchain-openai>=1,<2
@@ -142,6 +142,27 @@ Edit `agent/.env`: set `FOUNDRY_PROJECT_ENDPOINT` to the project endpoint,
 `AZURE_AI_MODEL_DEPLOYMENT_NAME` to the existing model deployment name. Leave
 the Search values as placeholders until step 3. Do not put keys or credentials
 in this file.
+
+For predictable local authentication, you can add this optional line to
+`agent/.env`:
+
+```text
+AZURE_TOKEN_CREDENTIALS=AzureCliCredential
+```
+
+With `azure-identity` 1.24 or later, this makes `DefaultAzureCredential` use
+only the account signed in with `az login`. That account needs access to the
+model and, for the local Search test, the index. Without it, the credential
+chain may select another available identity. An existing terminal environment
+variable takes precedence over the value in `.env`.
+
+This setting is **local only**: do not add it to the agent's `azure.yaml` or
+azd environment. The hosted agent needs `ManagedIdentityCredential` in the
+default chain to obtain its own identity. Keep `.env` excluded from the
+deployment package as described in step 3. If you set the variable in your
+terminal, unset it before deployment or a hosted-like local run: in PowerShell,
+use `Remove-Item Env:AZURE_TOKEN_CREDENTIALS`; in Bash, use
+`unset AZURE_TOKEN_CREDENTIALS`.
 
 ---
 
